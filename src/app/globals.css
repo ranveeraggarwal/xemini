@@ -530,8 +530,14 @@ button {
 
 .slide-card[data-card-theme="gemini-light"] .slide-card__model-badge,
 .slide-card[data-card-theme="gemini-dark"] .slide-card__model-badge {
+  font-family: var(--font-display);
+  font-size: var(--type-brand);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
   padding: 0;
   border: none;
+  border-radius: 0;
 }
 
 .slide-card__header-right {

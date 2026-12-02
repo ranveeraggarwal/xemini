@@ -129,6 +129,20 @@ export async function downloadCarouselZip(
   downloadBlob(zipBlob, `${cleanSlug}-slides.zip`);
 }
 
+export function isMobileBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function canNativeShareFiles(files?: File[]): boolean {
   if (
     typeof navigator === 'undefined' ||
@@ -152,8 +166,8 @@ export function canNativeShareFiles(files?: File[]): boolean {
 
 export async function shareFilesNatively(
   files: File[],
-  options: { title?: string; text?: string; url?: string },
-): Promise<void> {
+  options?: { title?: string; text?: string; url?: string },
+): Promise<'shared' | 'cancelled'> {
   if (
     typeof navigator === 'undefined' ||
     typeof navigator.share !== 'function'
@@ -161,19 +175,29 @@ export async function shareFilesNatively(
     throw new Error('Native file sharing is not supported in this browser.');
   }
 
+  // Prefer files-only payload when no text/url is supplied, because Android X &
+  // Threads share targets handle pure image ACTION_SEND / ACTION_SEND_MULTIPLE
+  // intents much more reliably without extra title metadata.
   const payload: ShareData = { files };
-  if (options.title) payload.title = options.title;
-  if (options.text) payload.text = options.text;
-  if (options.url) payload.url = options.url;
+  if (options?.text) payload.text = options.text;
+  if (options?.url) payload.url = options.url;
+  if (options?.title && (options?.text || options?.url)) {
+    payload.title = options.title;
+  }
+
+  if (
+    typeof navigator.canShare === 'function' &&
+    !navigator.canShare(payload)
+  ) {
+    throw new Error('This browser cannot share the generated PNG files.');
+  }
 
   try {
     await navigator.share(payload);
+    return 'shared';
   } catch (error: unknown) {
-    if (
-      error instanceof Error &&
-      error.name === 'AbortError'
-    ) {
-      return;
+    if (error instanceof Error && error.name === 'AbortError') {
+      return 'cancelled';
     }
     if (
       typeof error === 'object' &&
@@ -181,7 +205,7 @@ export async function shareFilesNatively(
       'name' in error &&
       (error as { name?: unknown }).name === 'AbortError'
     ) {
-      return;
+      return 'cancelled';
     }
     throw error;
   }
