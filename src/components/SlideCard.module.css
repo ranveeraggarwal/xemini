@@ -1,0 +1,41 @@
+.segment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--type-block-gap);
+  min-width: 0;
+}
+
+.segment + .segment {
+  padding-top: 8px;
+  border-top: 1px solid var(--card-divider);
+}
+
+.thoughtItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.thoughtItem + .thoughtItem {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--card-divider);
+}
+
+.metaLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.headerMenuIcon {
+  flex-shrink: 0;
+  color: var(--card-header-brand);
+}
+
+.headerSparkleIcon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}

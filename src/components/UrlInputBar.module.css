@@ -1,0 +1,143 @@
+.wrapper {
+  width: 100%;
+}
+
+.form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 380px;
+  min-width: 0;
+}
+
+.inputWell {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 5px 4px 14px;
+  background: var(--studio-surface);
+  border: 1px solid var(--studio-border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--studio-shadow-xs);
+  transition: border-color var(--dur-fast) var(--ease-tactile),
+    box-shadow var(--dur-fast) var(--ease-tactile);
+}
+
+.inputWell:focus-within {
+  border-color: var(--studio-accent);
+  box-shadow: var(--focus-ring);
+}
+
+.leadIcon {
+  color: var(--studio-ink-muted);
+  flex-shrink: 0;
+}
+
+.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--studio-ink);
+  font-size: 14px;
+  line-height: 1.4;
+  outline: none;
+}
+
+.input::placeholder {
+  color: var(--studio-ink-muted);
+}
+
+.input:focus-visible {
+  box-shadow: none;
+}
+
+.clearBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--studio-ink-muted);
+  flex-shrink: 0;
+  transition: background-color var(--dur-fast) var(--ease-tactile),
+    color var(--dur-fast) var(--ease-tactile);
+}
+
+.clearBtn:hover:not(:disabled) {
+  background: var(--studio-bg-subtle);
+  color: var(--studio-ink);
+}
+
+.submitBtn {
+  height: 36px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.sampleBtn {
+  height: 38px;
+  border-style: dashed;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  padding: 0 14px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.sampleDot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--studio-accent);
+  flex-shrink: 0;
+}
+
+.spinIcon {
+  animation: xemini-spin 0.9s linear infinite;
+}
+
+.alertRow {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 24px 12px;
+}
+
+@keyframes xemini-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 767px) {
+  .form {
+    flex: 1 1 100%;
+  }
+
+  .inputWell {
+    height: auto;
+    min-height: 46px;
+    flex-wrap: nowrap;
+    padding: 4px 4px 4px 12px;
+  }
+
+  .submitBtn {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .sampleBtn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .alertRow {
+    padding: 0 16px 10px;
+  }
+}
