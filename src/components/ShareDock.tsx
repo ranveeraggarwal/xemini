@@ -8,6 +8,7 @@ import {
   copySlideToClipboard,
   downloadCarouselZip,
   downloadSingleSlide,
+  isMobileBrowser,
   renderSlideToFile,
   shareFilesNatively,
   type ExportQuality,
@@ -28,6 +29,12 @@ export interface ShareDockProps {
   onExportQualityChange: (q: ExportQuality) => void;
   getExportElements: () => HTMLElement[];
   getActiveExportElement: () => HTMLElement | null;
+}
+
+interface ToastState {
+  message: string;
+  actionLabel?: string;
+  actionHref?: string;
 }
 
 function XLogoSvg() {
@@ -76,10 +83,24 @@ export function ShareDock({
     done: number;
     total: number;
   } | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [pendingNativeShare, setPendingNativeShare] = useState<{
+    platformLabel: string;
+    files: File[];
+  } | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
   const copiedTimerRef = useRef<number | null>(null);
+
+  // Clear pending cached files if slide set or quality changes
+  const slideKey = `${slides.map((s) => s.id).join('|')}:${exportQuality}`;
+  const prevSlideKeyRef = useRef(slideKey);
+  useEffect(() => {
+    if (prevSlideKeyRef.current !== slideKey) {
+      prevSlideKeyRef.current = slideKey;
+      setPendingNativeShare(null);
+    }
+  }, [slideKey]);
 
   useEffect(() => {
     return () => {
@@ -92,14 +113,19 @@ export function ShareDock({
     };
   }, []);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
+  const showToast = (next: ToastState | string) => {
+    const state: ToastState =
+      typeof next === 'string' ? { message: next } : next;
+    setToast(state);
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
-    toastTimerRef.current = window.setTimeout(() => {
-      setToastMessage(null);
-    }, 5000);
+    toastTimerRef.current = window.setTimeout(
+      () => {
+        setToast(null);
+      },
+      state.actionHref ? 10000 : 5000,
+    );
   };
 
   const triggerCopiedState = () => {
@@ -119,33 +145,135 @@ export function ShareDock({
   ).padStart(2, '0');
   const activeFilename = `${slug}-slide-${activeSlideNum}.png`;
 
+  const renderFilesSequentially = async (
+    elements: HTMLElement[],
+  ): Promise<File[]> => {
+    const files: File[] = [];
+    for (let i = 0; i < elements.length; i += 1) {
+      const file = await renderSlideToFile(
+        elements[i],
+        `${slug}-slide-${String(i + 1).padStart(2, '0')}.png`,
+        { pixelRatio: exportQuality },
+      );
+      files.push(file);
+    }
+    return files;
+  };
+
+  const handlePendingNativeShareClick = async () => {
+    if (!pendingNativeShare) return;
+    const { files, platformLabel } = pendingNativeShare;
+    try {
+      const result = await shareFilesNatively(files);
+      setPendingNativeShare(null);
+      if (result === 'shared') {
+        showToast(`Shared ${files.length} slide${files.length === 1 ? '' : 's'} to ${platformLabel}.`);
+      }
+    } catch {
+      setPendingNativeShare(null);
+      showToast('Could not open share sheet. Use Download All instead.');
+    }
+  };
+
   const handleShareIntent = async (platform: 'x' | 'threads') => {
     if (!hasSlides || isExporting) return;
     setIsExporting(true);
+    setPendingNativeShare(null);
+
     const intentUrl =
       platform === 'x' ? buildXIntentUrl('') : buildThreadsIntentUrl('');
     const platformLabel = platform === 'x' ? 'X' : 'Threads';
+    const isMobile = isMobileBrowser();
 
     try {
+      // On Android / mobile browsers with Web Share API file support, open the
+      // native share sheet with rendered PNG files so users can pick X or Threads
+      // directly with all slides attached.
+      if (isMobile && canNativeShareFiles()) {
+        const allElements = getExportElements();
+        const maxForPlatform = platform === 'x' ? 4 : 20;
+        const targetElements = allElements.slice(0, maxForPlatform);
+
+        if (targetElements.length > 0) {
+          const files = await renderFilesSequentially(targetElements);
+          try {
+            const result = await shareFilesNatively(files);
+            if (result === 'shared') {
+              showToast(
+                `Shared ${files.length} slide${files.length === 1 ? '' : 's'}!`,
+              );
+            }
+            return;
+          } catch (err: unknown) {
+            // On slower Android phones, rendering PNGs can outlast transient
+            // user activation, causing NotAllowedError. Keep the rendered files
+            // ready so a single immediate tap opens the share sheet in 0ms.
+            const errName =
+              err instanceof Error
+                ? err.name
+                : typeof err === 'object' && err !== null && 'name' in err
+                  ? String((err as { name?: unknown }).name)
+                  : '';
+            if (errName === 'NotAllowedError') {
+              setPendingNativeShare({ platformLabel, files });
+              showToast(
+                `Slides ready — tap "Open ${platformLabel} Share Sheet" below.`,
+              );
+              return;
+            }
+            // Otherwise fall through to download + direct intent link
+          }
+        }
+      }
+
+      // Mobile fallback without Web Share API (e.g. HTTP preview or Firefox Android):
+      // download the slide PNG to the device gallery and give a direct non-blocked link.
+      if (isMobile) {
+        const activeEl = getActiveExportElement();
+        if (activeEl) {
+          await downloadSingleSlide(activeEl, activeFilename, {
+            pixelRatio: exportQuality,
+          });
+        }
+        const opened = window.open(intentUrl, '_blank', 'noopener,noreferrer');
+        showToast({
+          message: opened
+            ? `Slide PNG saved to Downloads — attach it in ${platformLabel}.`
+            : `Slide PNG saved to Downloads — tap below to open ${platformLabel}.`,
+          actionLabel: `Open ${platformLabel}`,
+          actionHref: intentUrl,
+        });
+        return;
+      }
+
+      // Desktop flow: copy active slide PNG to clipboard (or download), then open composer.
       const activeEl = getActiveExportElement();
+      let copied = false;
       if (activeEl) {
         try {
           await copySlideToClipboard(activeEl, { pixelRatio: exportQuality });
-          showToast(
-            `Slide PNG copied — press ⌘V / Ctrl+V in ${platformLabel} (or drag downloaded slides)`,
-          );
+          copied = true;
         } catch {
           await downloadSingleSlide(activeEl, activeFilename, {
             pixelRatio: exportQuality,
           });
-          showToast(
-            `Clipboard unavailable — downloaded Slide PNG; drag into ${platformLabel}`,
-          );
         }
       }
-      window.open(intentUrl, '_blank', 'noopener,noreferrer');
+
+      const opened = window.open(intentUrl, '_blank', 'noopener,noreferrer');
+      showToast({
+        message: copied
+          ? `Slide PNG copied — press ⌘V / Ctrl+V in ${platformLabel}.`
+          : `Slide PNG downloaded — drag it into ${platformLabel}.`,
+        actionLabel: opened ? undefined : `Open ${platformLabel}`,
+        actionHref: opened ? undefined : intentUrl,
+      });
     } catch {
-      showToast('Failed to prepare slide image for sharing.');
+      showToast({
+        message: `Could not prepare slide image automatically.`,
+        actionLabel: `Open ${platformLabel}`,
+        actionHref: intentUrl,
+      });
     } finally {
       setIsExporting(false);
     }
@@ -211,21 +339,32 @@ export function ShareDock({
     if (elements.length === 0) return;
 
     setIsExporting(true);
+    setPendingNativeShare(null);
     try {
-      const files = await Promise.all(
-        elements.map((el, idx) =>
-          renderSlideToFile(
-            el,
-            `${slug}-slide-${String(idx + 1).padStart(2, '0')}.png`,
-            { pixelRatio: exportQuality },
-          ),
-        ),
-      );
-      await shareFilesNatively(files, {
-        title: conversation.title,
-      });
+      const files = await renderFilesSequentially(elements);
+      try {
+        const result = await shareFilesNatively(files);
+        if (result === 'shared') {
+          showToast(
+            `Shared ${files.length} slide${files.length === 1 ? '' : 's'}!`,
+          );
+        }
+      } catch (err: unknown) {
+        const errName =
+          err instanceof Error
+            ? err.name
+            : typeof err === 'object' && err !== null && 'name' in err
+              ? String((err as { name?: unknown }).name)
+              : '';
+        if (errName === 'NotAllowedError') {
+          setPendingNativeShare({ platformLabel: 'Share', files });
+          showToast('Slides ready — tap the button above to open Share Sheet.');
+        } else {
+          showToast('Could not open mobile share sheet.');
+        }
+      }
     } catch {
-      showToast('Could not open mobile share sheet.');
+      showToast('Could not render slides for sharing.');
     } finally {
       setIsExporting(false);
     }
@@ -262,6 +401,21 @@ export function ShareDock({
         </div>
       </div>
 
+      {pendingNativeShare ? (
+        <button
+          type="button"
+          className={`studio-btn-primary ${styles.fullBtn}`}
+          onClick={() => void handlePendingNativeShareClick()}
+        >
+          <Share size={15} strokeWidth={2} aria-hidden="true" />
+          <span>
+            Open {pendingNativeShare.platformLabel} Share Sheet (
+            {pendingNativeShare.files.length}{' '}
+            {pendingNativeShare.files.length === 1 ? 'PNG' : 'PNGs'})
+          </span>
+        </button>
+      ) : null}
+
       <div className={styles.primaryActions}>
         <button
           type="button"
@@ -289,12 +443,12 @@ export function ShareDock({
       {canNativeShare ? (
         <button
           type="button"
-          className={`studio-btn-primary ${styles.fullBtn}`}
+          className={`studio-btn-secondary ${styles.fullBtn}`}
           disabled={!hasSlides || isExporting}
           onClick={() => void handleMobileShare()}
         >
           <Share size={15} strokeWidth={2} aria-hidden="true" />
-          <span>Mobile Share Sheet</span>
+          <span>All Slides via Share Sheet</span>
         </button>
       ) : null}
 
@@ -335,13 +489,23 @@ export function ShareDock({
         </button>
       </div>
 
-      {toastMessage ? (
+      {toast ? (
         <div
           role="status"
           aria-live="polite"
           className={`studio-alert studio-alert--success ${styles.toast}`}
         >
-          {toastMessage}
+          <span>{toast.message}</span>
+          {toast.actionHref && toast.actionLabel ? (
+            <a
+              href={toast.actionHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.toastActionLink}
+            >
+              {toast.actionLabel} →
+            </a>
+          ) : null}
         </div>
       ) : null}
     </section>
