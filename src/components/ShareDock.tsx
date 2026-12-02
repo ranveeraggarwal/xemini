@@ -409,48 +409,45 @@ export function ShareDock({
         >
           <Share size={15} strokeWidth={2} aria-hidden="true" />
           <span>
-            Open {pendingNativeShare.platformLabel} Share Sheet (
-            {pendingNativeShare.files.length}{' '}
+            Open Share Sheet ({pendingNativeShare.files.length}{' '}
             {pendingNativeShare.files.length === 1 ? 'PNG' : 'PNGs'})
           </span>
         </button>
-      ) : null}
-
-      <div className={styles.primaryActions}>
+      ) : canNativeShare ? (
         <button
           type="button"
-          className={`studio-btn-primary ${styles.actionBtn}`}
-          disabled={!hasSlides || isExporting}
-          onClick={() => void handleShareIntent('x')}
-          aria-label="Post to X"
-        >
-          <XLogoSvg />
-          <span>X</span>
-        </button>
-
-        <button
-          type="button"
-          className={`studio-btn-secondary ${styles.actionBtn} ${styles.threadsBtn}`}
-          disabled={!hasSlides || isExporting}
-          onClick={() => void handleShareIntent('threads')}
-          aria-label="Post to Threads"
-        >
-          <ThreadsLogoSvg />
-          <span>Threads</span>
-        </button>
-      </div>
-
-      {canNativeShare ? (
-        <button
-          type="button"
-          className={`studio-btn-secondary ${styles.fullBtn}`}
+          className={`studio-btn-primary ${styles.fullBtn}`}
           disabled={!hasSlides || isExporting}
           onClick={() => void handleMobileShare()}
         >
           <Share size={15} strokeWidth={2} aria-hidden="true" />
-          <span>All Slides via Share Sheet</span>
+          <span>Share on Social Media</span>
         </button>
-      ) : null}
+      ) : (
+        <div className={styles.primaryActions}>
+          <button
+            type="button"
+            className={`studio-btn-primary ${styles.actionBtn}`}
+            disabled={!hasSlides || isExporting}
+            onClick={() => void handleShareIntent('x')}
+            aria-label="Post to X"
+          >
+            <XLogoSvg />
+            <span>X</span>
+          </button>
+
+          <button
+            type="button"
+            className={`studio-btn-secondary ${styles.actionBtn} ${styles.threadsBtn}`}
+            disabled={!hasSlides || isExporting}
+            onClick={() => void handleShareIntent('threads')}
+            aria-label="Post to Threads"
+          >
+            <ThreadsLogoSvg />
+            <span>Threads</span>
+          </button>
+        </div>
+      )}
 
       <div className={styles.utilityActions}>
         <button
