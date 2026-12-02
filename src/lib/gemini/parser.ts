@@ -20,6 +20,7 @@ const MARKDOWN_GOOGLE_IMAGE_RE =
   /!\[([^\]]*)\]\((https?:\/\/(?:[a-z0-9-]+\.)*(?:googleusercontent\.com|gstatic\.com)[^\s)]*)\)/gi;
 const BARE_GOOGLE_IMAGE_URL_RE =
   /(^|[\s(>])(https?:\/\/(?:[a-z0-9-]+\.)*(?:googleusercontent\.com|gstatic\.com)[^\s)<'"]*)/gi;
+const TRAILING_URL_PUNCTUATION_RE = /[.,!?;:]+$/;
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -454,39 +455,126 @@ function rewriteResponseMarkdownMedia(
     );
   }
 
-  // Rewrite any remaining Markdown image URLs pointing to googleusercontent.com / gstatic.com
-  output = output.replace(
-    MARKDOWN_GOOGLE_IMAGE_RE,
-    (fullMatch, altText: string, rawUrl: string) => {
-      if (PLACEHOLDER_URL_RE.test(rawUrl)) {
-        return fullMatch;
-      }
-      try {
-        const proxied = proxyImageUrl(rawUrl);
-        return `![${altText}](${proxied})`;
-      } catch {
-        return fullMatch;
-      }
-    }
-  );
+  const altByProxiedUrl = new Map(media.map((item) => [item.url, item.alt]));
 
-  // Rewrite any remaining bare googleusercontent.com / gstatic.com URLs
-  output = output.replace(
-    BARE_GOOGLE_IMAGE_URL_RE,
-    (fullMatch, prefix: string, rawUrl: string) => {
-      if (PLACEHOLDER_URL_RE.test(rawUrl)) {
-        return fullMatch;
-      }
-      try {
-        const proxied = proxyImageUrl(rawUrl);
-        return `${prefix}${proxied}`;
-      } catch {
-        return fullMatch;
-      }
-    }
+  output = replaceOutsideCode(output, (prose) =>
+    prose
+      // Rewrite any remaining Markdown image URLs pointing to googleusercontent.com / gstatic.com
+      .replace(
+        MARKDOWN_GOOGLE_IMAGE_RE,
+        (fullMatch, altText: string, rawUrl: string) => {
+          if (PLACEHOLDER_URL_RE.test(rawUrl)) {
+            return fullMatch;
+          }
+          try {
+            const proxied = proxyImageUrl(rawUrl);
+            return `![${altText}](${proxied})`;
+          } catch {
+            return fullMatch;
+          }
+        }
+      )
+      // Embed any remaining bare googleusercontent.com / gstatic.com URLs as proxied images.
+      // A bare relative `/api/image?...` path would otherwise render as literal text.
+      .replace(
+        BARE_GOOGLE_IMAGE_URL_RE,
+        (
+          fullMatch,
+          prefix: string,
+          matchedUrl: string,
+          offset: number,
+          source: string
+        ) => {
+          const trailing = matchedUrl.match(TRAILING_URL_PUNCTUATION_RE)?.[0] ?? '';
+          const rawUrl = matchedUrl.slice(0, matchedUrl.length - trailing.length);
+          if (!rawUrl || PLACEHOLDER_URL_RE.test(rawUrl)) {
+            return fullMatch;
+          }
+          let proxied: string;
+          try {
+            proxied = proxyImageUrl(rawUrl);
+          } catch {
+            return fullMatch;
+          }
+          // Keep Markdown link destinations (`[text](url)`) as links
+          if (prefix === '(' && source[offset - 1] === ']') {
+            return `${prefix}${proxied}${trailing}`;
+          }
+          const alt = altByProxiedUrl.get(proxied) || 'Image';
+          return `${prefix}![${alt}](${proxied})${trailing}`;
+        }
+      )
   );
 
   return output;
+}
+
+const FENCE_LINE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const INLINE_CODE_RE = /(`+)[\s\S]*?\1/g;
+
+function replaceOutsideInlineCode(
+  text: string,
+  transform: (prose: string) => string
+): string {
+  let result = '';
+  let lastIndex = 0;
+  for (const match of text.matchAll(INLINE_CODE_RE)) {
+    const start = match.index ?? 0;
+    result += transform(text.slice(lastIndex, start)) + match[0];
+    lastIndex = start + match[0].length;
+  }
+  return result + transform(text.slice(lastIndex));
+}
+
+/**
+ * Applies `transform` only to Markdown prose, leaving fenced code blocks and
+ * inline code spans untouched so URLs inside code are never rewritten.
+ */
+function replaceOutsideCode(
+  markdown: string,
+  transform: (prose: string) => string
+): string {
+  const lines = markdown.split('\n');
+  const output: string[] = [];
+  let proseLines: string[] = [];
+  let openFence: { char: string; length: number } | null = null;
+
+  const flushProse = () => {
+    if (proseLines.length > 0) {
+      output.push(replaceOutsideInlineCode(proseLines.join('\n'), transform));
+      proseLines = [];
+    }
+  };
+
+  for (const line of lines) {
+    const fenceMatch = line.match(FENCE_LINE_RE);
+
+    if (openFence) {
+      output.push(line);
+      if (
+        fenceMatch &&
+        fenceMatch[1][0] === openFence.char &&
+        fenceMatch[1].length >= openFence.length &&
+        !fenceMatch[2].trim()
+      ) {
+        openFence = null;
+      }
+      continue;
+    }
+
+    // CommonMark: backtick fence info strings cannot contain backticks
+    if (fenceMatch && !(fenceMatch[1][0] === '`' && fenceMatch[2].includes('`'))) {
+      flushProse();
+      openFence = { char: fenceMatch[1][0], length: fenceMatch[1].length };
+      output.push(line);
+      continue;
+    }
+
+    proseLines.push(line);
+  }
+
+  flushProse();
+  return output.join('\n');
 }
 
 /**

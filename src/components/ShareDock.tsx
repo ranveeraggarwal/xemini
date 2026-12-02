@@ -18,8 +18,29 @@ import type { SlideSpec } from '@/lib/slides/paginator';
 import styles from './ShareDock.module.css';
 
 const noopSubscribe = () => () => {};
-const getClientCanNativeShare = () => canNativeShareFiles();
+// The single "Share on Social Media" button replaces the X / Threads buttons on
+// mobile only. Desktop browsers that also support file sharing (Safari on macOS,
+// Chrome / Edge on Windows and ChromeOS) keep the clipboard + composer flow.
+const getClientCanNativeShare = () =>
+  isMobileBrowser() && canNativeShareFiles();
 const getServerCanNativeShare = () => false;
+
+/**
+ * Opens a URL in a new tab and reports whether the browser allowed it.
+ * `window.open` always returns null when the `noopener` / `noreferrer`
+ * features are requested, so the opener link is severed manually instead.
+ */
+function openInNewTab(url: string): boolean {
+  if (typeof window === 'undefined') return false;
+  const win = window.open(url, '_blank');
+  if (!win) return false;
+  try {
+    win.opener = null;
+  } catch {
+    // Ignore cross-origin access errors
+  }
+  return true;
+}
 
 export interface ShareDockProps {
   conversation: GeminiConversation;
@@ -235,7 +256,7 @@ export function ShareDock({
             pixelRatio: exportQuality,
           });
         }
-        const opened = window.open(intentUrl, '_blank', 'noopener,noreferrer');
+        const opened = openInNewTab(intentUrl);
         showToast({
           message: opened
             ? `Slide PNG saved to Downloads — attach it in ${platformLabel}.`
@@ -260,7 +281,7 @@ export function ShareDock({
         }
       }
 
-      const opened = window.open(intentUrl, '_blank', 'noopener,noreferrer');
+      const opened = openInNewTab(intentUrl);
       showToast({
         message: copied
           ? `Slide PNG copied — press ⌘V / Ctrl+V in ${platformLabel}.`

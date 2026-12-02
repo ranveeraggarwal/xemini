@@ -257,13 +257,13 @@ export function StudioShell({ initialUrl }: StudioShellProps) {
   }, [initialUrl, fetchConversation]);
 
   const handleCopySlide = useCallback(
-    async (slideIndex: number) => {
-      if (!conversation) return;
+    async (slideIndex: number): Promise<boolean> => {
+      if (!conversation) return false;
       const targetSlide = slides[slideIndex];
       const el = targetSlide
         ? exportRefsRef.current.get(targetSlide.id)
         : undefined;
-      if (!el) return;
+      if (!el) return false;
 
       const slug = toSlug(conversation.title);
       const num = String(slideIndex + 1).padStart(2, '0');
@@ -271,6 +271,7 @@ export function StudioShell({ initialUrl }: StudioShellProps) {
       try {
         await copySlideToClipboard(el, { pixelRatio: exportQuality });
         showToast(`Slide ${slideIndex + 1} PNG copied to clipboard.`);
+        return true;
       } catch {
         try {
           await downloadSingleSlide(el, `${slug}-slide-${num}.png`, {
@@ -282,6 +283,7 @@ export function StudioShell({ initialUrl }: StudioShellProps) {
         } catch {
           showToast(`Unable to copy or download Slide ${slideIndex + 1} PNG.`);
         }
+        return false;
       }
     },
     [slides, conversation, exportQuality, showToast],

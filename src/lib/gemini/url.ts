@@ -6,10 +6,15 @@ const DEFAULT_TIMEOUT_MS = 8000;
 const DANGEROUS_SCHEME_RE =
   /(?:^|[\s(\[{'"<])(?:javascript|data|file|vbscript|about|blob|ftp):/i;
 const EXPLICIT_SCHEME_RE = /^([a-zA-Z][a-zA-Z0-9+.-]*):\/\//;
-const NON_HTTP_COLON_SCHEME_RE = /^([a-zA-Z][a-zA-Z0-9+.-]*):(?!\d+(?:\/|$))/;
+// A leading `word:` only counts as a URI scheme when something other than
+// whitespace or an http(s) URL follows it, so prose labels such as
+// "Link: https://..." or "Source:https://..." are not mistaken for schemes.
+const NON_HTTP_COLON_SCHEME_RE =
+  /^([a-zA-Z][a-zA-Z0-9+.-]*):(?!\d+(?:\/|$))(?!\s)(?!https?:\/\/)/i;
 const HTTP_URL_RE = /https?:\/\/[^\s<>'"]+/i;
-const SCHEMELESS_URL_RE =
-  /(?:^|[\s(\[{'"<])((?:[^\s/@]+@)?(?:localhost|(?:\d{1,3}\.){3}\d{1,3}|(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,63})(?::\d{1,5})?(?:\/[^\s<>'"]*)?)/;
+const HTTP_URL_GLOBAL_RE = /https?:\/\/[^\s<>'"]+/gi;
+const SCHEMELESS_URL_GLOBAL_RE =
+  /(?:^|[\s(\[{'"<])((?:[^\s/@]+@)?(?:localhost|(?:\d{1,3}\.){3}\d{1,3}|(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,63})(?::\d{1,5})?(?:\/[^\s<>'"]*)?)/g;
 
 const SHARE_GEMINI_PATH_RE = /^\/[a-zA-Z0-9_-]{2,128}\/?$/;
 const GEMINI_SHARE_PATH_RE =
@@ -25,9 +30,49 @@ function stripSurroundingPunctuation(value: string): string {
     .replace(/[.,!?;:)\]}'">]+$/g, '');
 }
 
+interface UrlCandidate {
+  start: number;
+  end: number;
+  value: string;
+}
+
 /**
- * Extracts the first HTTP(S) or schemeless URL candidate from raw pasted text,
- * rejecting dangerous or non-HTTP(S) URI schemes.
+ * Collects every HTTP(S) and schemeless URL candidate in the text, in order of appearance.
+ */
+function collectUrlCandidates(text: string): string[] {
+  const candidates: UrlCandidate[] = [];
+
+  for (const match of text.matchAll(HTTP_URL_GLOBAL_RE)) {
+    const start = match.index ?? 0;
+    const cleaned = stripSurroundingPunctuation(match[0]);
+    if (cleaned) {
+      candidates.push({ start, end: start + match[0].length, value: cleaned });
+    }
+  }
+
+  for (const match of text.matchAll(SCHEMELESS_URL_GLOBAL_RE)) {
+    const start = (match.index ?? 0) + (match[0].length - match[1].length);
+    const end = start + match[1].length;
+    // Skip schemeless matches that are part of an explicit http(s) URL
+    if (candidates.some((c) => start < c.end && end > c.start)) {
+      continue;
+    }
+    const cleaned = stripSurroundingPunctuation(match[1]);
+    if (cleaned) {
+      candidates.push({ start, end, value: `https://${cleaned}` });
+    }
+  }
+
+  return candidates
+    .sort((a, b) => a.start - b.start)
+    .map((candidate) => candidate.value);
+}
+
+/**
+ * Extracts a URL candidate from raw pasted text, rejecting dangerous or non-HTTP(S) URI schemes.
+ * Prefers the first allowlisted Gemini share link, so surrounding prose that happens to contain
+ * other domain-like tokens (e.g. "Node.js", an email address) does not hide the share link;
+ * otherwise falls back to the first HTTP(S) or schemeless URL candidate.
  */
 export function extractCandidateUrl(rawInput: string): string | null {
   if (typeof rawInput !== 'string') {
@@ -64,40 +109,18 @@ export function extractCandidateUrl(rawInput: string): string | null {
     }
   }
 
-  const schemelessMatch = trimmed.match(SCHEMELESS_URL_RE);
-
-  const httpIndex = httpMatch?.index ?? Number.POSITIVE_INFINITY;
-  const schemelessIndex =
-    schemelessMatch?.index !== undefined
-      ? schemelessMatch.index +
-        (schemelessMatch[0].length - schemelessMatch[1].length)
-      : Number.POSITIVE_INFINITY;
-
-  if (httpMatch && httpIndex <= schemelessIndex) {
-    const cleaned = stripSurroundingPunctuation(httpMatch[0]);
-    return cleaned || null;
+  const candidates = collectUrlCandidates(trimmed);
+  if (candidates.length === 0) {
+    return null;
   }
 
-  if (schemelessMatch && schemelessMatch[1]) {
-    const cleaned = stripSurroundingPunctuation(schemelessMatch[1]);
-    if (!cleaned) {
-      return null;
-    }
-    return `https://${cleaned}`;
-  }
-
-  return null;
+  return candidates.find(isAllowlistedShareCandidate) ?? candidates[0];
 }
 
 /**
- * Strictly validates that an input resolves to an allowlisted public Gemini share URL.
+ * Validates a single absolute URL candidate against the Gemini share allowlist.
  */
-export function validateGeminiShareUrl(rawInput: string): URL {
-  const candidate = extractCandidateUrl(rawInput);
-  if (!candidate) {
-    throw new GeminiParseError('INVALID_URL', INVALID_URL_MESSAGE, 400);
-  }
-
+function parseShareCandidate(candidate: string): URL {
   let url: URL;
   try {
     url = new URL(candidate);
@@ -145,6 +168,26 @@ export function validateGeminiShareUrl(rawInput: string): URL {
   }
 
   return url;
+}
+
+function isAllowlistedShareCandidate(candidate: string): boolean {
+  try {
+    parseShareCandidate(candidate);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Strictly validates that an input resolves to an allowlisted public Gemini share URL.
+ */
+export function validateGeminiShareUrl(rawInput: string): URL {
+  const candidate = extractCandidateUrl(rawInput);
+  if (!candidate) {
+    throw new GeminiParseError('INVALID_URL', INVALID_URL_MESSAGE, 400);
+  }
+  return parseShareCandidate(candidate);
 }
 
 /**

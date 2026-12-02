@@ -206,6 +206,16 @@ describe('splitMarkdownIntoBlocks', () => {
     ]);
   });
 
+  it('keeps setext heading underlines attached to their heading text', () => {
+    const md = ['Overview', '---', 'Body text', '', '---', '', 'After rule'].join('\n');
+    expect(splitMarkdownIntoBlocks(md)).toEqual([
+      'Overview\n---',
+      'Body text',
+      '---',
+      'After rule',
+    ]);
+  });
+
   it('does not treat inline triple-backtick spans or 4-space indented fences as opening code fences', () => {
     const inlineTriple = [
       '```inline`code```',

@@ -28,7 +28,8 @@ export interface SlideStageProps {
   onViewModeChange: (mode: StageViewMode) => void;
   activeSlideIndex: number;
   onActiveSlideChange: (index: number) => void;
-  onCopySlide: (slideIndex: number) => Promise<void>;
+  /** Resolves true only when the PNG was copied to the clipboard. */
+  onCopySlide: (slideIndex: number) => Promise<boolean>;
   onDownloadSlide: (slideIndex: number) => Promise<void>;
   registerExportRef: (slideId: string, el: HTMLElement | null) => void;
 }
@@ -172,11 +173,13 @@ export function SlideStage({
   const handleCopy = async (idx: number) => {
     setBusySlideIndex(idx);
     try {
-      await onCopySlide(idx);
-      setCopiedSlideIndex(idx);
-      window.setTimeout(() => {
-        setCopiedSlideIndex((curr) => (curr === idx ? null : curr));
-      }, 2000);
+      const copied = await onCopySlide(idx);
+      if (copied) {
+        setCopiedSlideIndex(idx);
+        window.setTimeout(() => {
+          setCopiedSlideIndex((curr) => (curr === idx ? null : curr));
+        }, 2000);
+      }
     } catch {
       // Parent / ShareDock handles fallback or notification
     } finally {
