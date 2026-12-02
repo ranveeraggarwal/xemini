@@ -176,7 +176,18 @@
 }
 
 .toast {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   font-size: 12.5px;
+}
+
+.toastActionLink {
+  align-self: flex-start;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 @media (max-width: 1023px) {
