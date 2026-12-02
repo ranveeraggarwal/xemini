@@ -36,6 +36,43 @@ describe('extractCandidateUrl', () => {
     );
   });
 
+  it('does not mistake prose labels like "Link:" for URI schemes', () => {
+    expect(
+      extractCandidateUrl('Link: https://share.gemini.google/EFx6LwsVrGWZ')
+    ).toBe('https://share.gemini.google/EFx6LwsVrGWZ');
+    expect(
+      extractCandidateUrl('Re: share.gemini.google/EFx6LwsVrGWZ')
+    ).toBe('https://share.gemini.google/EFx6LwsVrGWZ');
+    expect(
+      extractCandidateUrl('Source:https://share.gemini.google/EFx6LwsVrGWZ')
+    ).toBe('https://share.gemini.google/EFx6LwsVrGWZ');
+    expect(extractCandidateUrl('mailto:someone@example.com')).toBeNull();
+    expect(extractCandidateUrl('tel:+15555550100')).toBeNull();
+  });
+
+  it('prefers the Gemini share link over earlier domain-like tokens in prose', () => {
+    expect(
+      extractCandidateUrl(
+        'Asked Gemini about Node.js streams: https://share.gemini.google/EFx6LwsVrGWZ'
+      )
+    ).toBe('https://share.gemini.google/EFx6LwsVrGWZ');
+    expect(
+      extractCandidateUrl(
+        `ping me@example.com re gemini.google.com/share/${VALID_SHARE_ID}`
+      )
+    ).toBe(`https://gemini.google.com/share/${VALID_SHARE_ID}`);
+    expect(
+      validateGeminiShareUrl(
+        'See README.md, then open https://share.gemini.google/EFx6LwsVrGWZ.'
+      ).toString()
+    ).toBe('https://share.gemini.google/EFx6LwsVrGWZ');
+
+    // Without any share link, the first candidate is still returned
+    expect(extractCandidateUrl('Node.js and https://example.com/a')).toBe(
+      'https://Node.js'
+    );
+  });
+
   it('strips trailing and surrounding punctuation cleanly', () => {
     expect(
       extractCandidateUrl(

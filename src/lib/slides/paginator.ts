@@ -159,6 +159,7 @@ function getDensityMetrics(density: FontDensity): DensityMetrics {
 const FENCE_OPEN_RE = /^ {0,3}(```+|~~~+)(.*)$/;
 const HEADING_RE = /^\s{0,3}(#{1,6})\s+.+/;
 const HR_RE = /^\s*([-*_])(?:\s*\1){2,}\s*$/;
+const SETEXT_DASH_UNDERLINE_RE = /^ {0,3}-+[ \t]*$/;
 const TABLE_SEP_RE = /^\s*\|?[\s:-]+\|[\s|:-]*$/;
 const LIST_ITEM_RE = /^(\s*(?:[-*+]|\d+[.)]))\s+/;
 const BLOCKQUOTE_RE = /^\s*>/;
@@ -358,6 +359,13 @@ export function splitMarkdownIntoBlocks(markdown: string): string[] {
     i += 1;
     while (i < lines.length) {
       const nextLine = lines[i];
+      // A `---` line directly under paragraph text is a setext heading underline
+      // (CommonMark), not a thematic break: keep it with its heading text.
+      if (SETEXT_DASH_UNDERLINE_RE.test(nextLine)) {
+        collected.push(nextLine);
+        i += 1;
+        break;
+      }
       if (
         BLANK_RE.test(nextLine) ||
         parseFenceOpen(nextLine) !== null ||

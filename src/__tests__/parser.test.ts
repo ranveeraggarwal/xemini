@@ -254,8 +254,44 @@ describe('normalizeGeminiPayload', () => {
       `![My Cat](/api/image?url=${encodeURIComponent('https://lh3.googleusercontent.com/gg/second_cat')})`
     );
     expect(turn.responseMarkdown).toContain(
-      `/api/image?url=${encodeURIComponent('https://lh3.googleusercontent.com/gg/extra_photo')}`
+      `And a bare link: ![Image](/api/image?url=${encodeURIComponent('https://lh3.googleusercontent.com/gg/extra_photo')})`
     );
+  });
+
+  it('embeds bare image URLs as images but leaves link targets, punctuation, and code intact', () => {
+    const bareUrl = 'https://lh3.googleusercontent.com/gg/bare_photo';
+    const linkUrl = 'https://lh3.googleusercontent.com/gg/linked_photo';
+    const codeUrl = 'https://www.gstatic.com/firebasejs/10.0.0/firebase-app.js';
+
+    const cand: unknown[] = new Array(13).fill(null);
+    cand[1] = [
+      [
+        `Photo: ${bareUrl}.`,
+        `See [the original](${linkUrl}) for details.`,
+        `Load it with \`curl ${codeUrl}\` first.`,
+        '```bash',
+        `wget ${codeUrl}`,
+        '```',
+      ].join('\n'),
+    ];
+
+    const payload = [
+      [null, [[['c_1', 'r_1'], null, [['Show photo']], [[cand]]]], [null, 'Photo']],
+    ];
+
+    const md = normalizeGeminiPayload(payload, {
+      shareId: SHARE_ID,
+      sourceUrl: `https://gemini.google.com/share/${SHARE_ID}`,
+    }).turns[0].responseMarkdown;
+
+    expect(md).toContain(
+      `Photo: ![Image](/api/image?url=${encodeURIComponent(bareUrl)}).`
+    );
+    expect(md).toContain(
+      `See [the original](/api/image?url=${encodeURIComponent(linkUrl)}) for details.`
+    );
+    expect(md).toContain(`Load it with \`curl ${codeUrl}\` first.`);
+    expect(md).toContain(`\`\`\`bash\nwget ${codeUrl}\n\`\`\``);
   });
 
   it('rewrites 11+ generated image placeholders (/1 and /10) without prefix corruption', () => {
