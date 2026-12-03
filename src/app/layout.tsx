@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Analytics } from '@vercel/analytics/next';
 import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { ServiceWorkerRegistrar } from '@/components/ServiceWorkerRegistrar';
 import {
   getSiteUrl,
   SITE_DESCRIPTION,
@@ -35,6 +36,9 @@ const googleVerification =
 export const viewport: Viewport = {
   themeColor: '#F6F5F1',
   colorScheme: 'light',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 };
 
 export const metadata: Metadata = {
@@ -63,6 +67,14 @@ export const metadata: Metadata = {
       'max-image-preview': 'large',
       'max-snippet': -1,
     },
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: SITE_NAME,
+  },
+  formatDetection: {
+    telephone: false,
   },
   openGraph: {
     type: 'website',
@@ -98,6 +110,7 @@ export default function RootLayout({
     >
       <body>
         {children}
+        <ServiceWorkerRegistrar />
         <Analytics />
       </body>
     </html>
