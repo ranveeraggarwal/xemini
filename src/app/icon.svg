@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="xemini-sparkle" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1A56DB" />
+      <stop offset="55%" stop-color="#111315" />
+      <stop offset="100%" stop-color="#9A5B00" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#F6F5F1" stroke="#E3E0D7" stroke-width="2" />
+  <g transform="translate(10, 10) scale(1.8333333)">
+    <path
+      d="M12 1C12 7.075 7.075 12 1 12C7.075 12 12 16.925 12 23C12 16.925 16.925 12 23 12C16.925 12 12 7.075 12 1Z"
+      fill="url(#xemini-sparkle)"
+    />
+  </g>
+</svg>

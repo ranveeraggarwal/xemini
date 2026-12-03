@@ -1,6 +1,7 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Analytics } from '@vercel/analytics/next';
 import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { ServiceWorkerRegistrar } from '@/components/ServiceWorkerRegistrar';
 import './globals.css';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -21,7 +22,15 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
+export const viewport: Viewport = {
+  themeColor: '#F6F5F1',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
+
 export const metadata: Metadata = {
+  applicationName: 'Xemini',
   title: 'Xemini — Public Gemini Chat to Social Carousel Studio',
   description:
     'Turn any public Google Gemini share link into crisp, high-DPI social carousel cards for X and Threads—with auto-pagination, switchable themes, thinking summaries, and zero-login sharing.',
@@ -33,6 +42,14 @@ export const metadata: Metadata = {
     'AI conversation screenshot',
     'social media cards',
   ],
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Xemini',
+  },
+  formatDetection: {
+    telephone: false,
+  },
   openGraph: {
     title: 'Xemini — Public Gemini Chat to Social Carousel Studio',
     description:
@@ -60,6 +77,7 @@ export default function RootLayout({
     >
       <body>
         {children}
+        <ServiceWorkerRegistrar />
         <Analytics />
       </body>
     </html>
