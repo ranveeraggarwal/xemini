@@ -2,6 +2,13 @@ import type { Metadata, Viewport } from 'next';
 import { Analytics } from '@vercel/analytics/next';
 import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import { ServiceWorkerRegistrar } from '@/components/ServiceWorkerRegistrar';
+import {
+  getSiteUrl,
+  SITE_DESCRIPTION,
+  SITE_KEYWORDS,
+  SITE_NAME,
+  SITE_TITLE,
+} from '@/lib/seo';
 import './globals.css';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -22,47 +29,73 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
+const siteUrl = getSiteUrl();
+const googleVerification =
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
+
 export const viewport: Viewport = {
   themeColor: '#F6F5F1',
+  colorScheme: 'light',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
 };
 
 export const metadata: Metadata = {
-  applicationName: 'Xemini',
-  title: 'Xemini — Public Gemini Chat to Social Carousel Studio',
-  description:
-    'Turn any public Google Gemini share link into crisp, high-DPI social carousel cards for X and Threads—with auto-pagination, switchable themes, thinking summaries, and zero-login sharing.',
-  keywords: [
-    'Gemini',
-    'Gemini share',
-    'X carousel',
-    'Threads carousel',
-    'AI conversation screenshot',
-    'social media cards',
-  ],
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: SITE_TITLE,
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: SITE_KEYWORDS,
+  authors: [{ name: SITE_NAME, url: siteUrl }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  category: 'technology',
+  alternates: {
+    canonical: '/',
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-video-preview': -1,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Xemini',
+    title: SITE_NAME,
   },
   formatDetection: {
     telephone: false,
   },
   openGraph: {
-    title: 'Xemini — Public Gemini Chat to Social Carousel Studio',
-    description:
-      'Convert public Gemini share links into crisp, export-ready carousels for X and Threads.',
     type: 'website',
-    siteName: 'Xemini',
+    locale: 'en_US',
+    url: '/',
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Xemini — Public Gemini Chat to Social Carousel Studio',
-    description:
-      'Convert public Gemini share links into crisp, export-ready carousels for X and Threads.',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
   },
+  ...(googleVerification
+    ? {
+        verification: {
+          google: googleVerification,
+        },
+      }
+    : {}),
 };
 
 export default function RootLayout({

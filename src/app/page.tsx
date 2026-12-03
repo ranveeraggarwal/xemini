@@ -1,5 +1,6 @@
 import { StudioShell } from '@/components/StudioShell';
 import { extractCandidateUrl } from '@/lib/gemini/url';
+import { buildStructuredData, getSiteUrl } from '@/lib/seo';
 
 export interface HomePageProps {
   searchParams: Promise<{
@@ -24,5 +25,17 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     (rawText ? (extractCandidateUrl(rawText) ?? undefined) : undefined) ||
     (rawTitle ? (extractCandidateUrl(rawTitle) ?? undefined) : undefined);
 
-  return <StudioShell initialUrl={initialUrl} />;
+  const structuredData = buildStructuredData(getSiteUrl());
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
+        }}
+      />
+      <StudioShell initialUrl={initialUrl} />
+    </>
+  );
 }
