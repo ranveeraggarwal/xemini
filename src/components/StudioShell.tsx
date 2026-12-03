@@ -10,6 +10,7 @@ import {
 } from '@/lib/share/export';
 import { paginateConversation, type SlideConfig } from '@/lib/slides/paginator';
 import { ControlPanel } from './ControlPanel';
+import { LandingSeoContent } from './LandingSeoContent';
 import { ShareDock } from './ShareDock';
 import { SlideStage, type StageViewMode } from './SlideStage';
 import { UrlInputBar } from './UrlInputBar';
@@ -365,14 +366,17 @@ export function StudioShell({ initialUrl }: StudioShellProps) {
               <Link2 size={22} strokeWidth={1.8} />
             </div>
             <h1 className={styles.emptyTitle}>
-              Turn any Gemini chat into social slides
+              Turn any Google Gemini chat into social slides
             </h1>
             <p className={styles.emptyDesc}>
               Paste a public <code>share.gemini.google</code> or{' '}
               <code>gemini.google.com/share</code> link above to generate crisp
-              1080px images ready for X and Threads.
+              1080px PNG screenshots and carousels ready for X, Threads, and
+              Instagram.
             </p>
           </section>
+
+          <LandingSeoContent />
         </main>
       )}
 

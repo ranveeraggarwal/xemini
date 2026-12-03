@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none">
+  <defs>
+    <linearGradient id="xemini-icon-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1A56DB" />
+      <stop offset="55%" stop-color="#111315" />
+      <stop offset="100%" stop-color="#9A5B00" />
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="8" fill="#F6F5F1" />
+  <path
+    d="M16 4C16 10.627 10.627 16 4 16C10.627 16 16 21.373 16 28C16 21.373 21.373 16 28 16C21.373 16 16 10.627 16 4Z"
+    fill="url(#xemini-icon-grad)"
+  />
+</svg>
