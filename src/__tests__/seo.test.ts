@@ -7,7 +7,6 @@ import {
   DEFAULT_SITE_URL,
   getSiteUrl,
   SEO_FAQ_ITEMS,
-  SEO_HOW_TO_STEPS,
 } from '@/lib/seo';
 
 describe('SEO utilities and metadata routes', () => {
@@ -40,18 +39,15 @@ describe('SEO utilities and metadata routes', () => {
     expect(getSiteUrl()).toBe('https://xemini.example.com');
   });
 
-  it('builds valid Schema.org JSON-LD graph matching on-page FAQ and HowTo steps', () => {
+  it('builds valid Schema.org JSON-LD graph matching on-page FAQ', () => {
     const data = buildStructuredData('https://xemini.walran.com/');
     expect(data['@context']).toBe('https://schema.org');
-    expect(data['@graph']).toHaveLength(4);
+    expect(data['@graph']).toHaveLength(3);
 
     const types = data['@graph'].map((node) => node['@type']);
-    expect(types).toEqual(['WebSite', 'WebApplication', 'HowTo', 'FAQPage']);
+    expect(types).toEqual(['WebSite', 'WebApplication', 'FAQPage']);
 
-    const howTo = data['@graph'][2] as { step: unknown[] };
-    expect(howTo.step).toHaveLength(SEO_HOW_TO_STEPS.length);
-
-    const faq = data['@graph'][3] as { mainEntity: unknown[] };
+    const faq = data['@graph'][2] as { mainEntity: unknown[] };
     expect(faq.mainEntity).toHaveLength(SEO_FAQ_ITEMS.length);
   });
 
